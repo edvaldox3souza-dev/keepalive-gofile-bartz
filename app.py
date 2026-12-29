@@ -1,4 +1,4 @@
-import json,os,re,subprocess,threading,time,urllib.request,urllib.error
+import hashlib,json,os,re,subprocess,threading,time,urllib.request,urllib.error
 from datetime import datetime,timezone
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urljoin
@@ -31,18 +31,18 @@ def token():
  t=(p.get('data') or {}).get('token')
  if not t: raise RuntimeError('guest sem token: '+str(p)[:300])
  return t
-def wts():
- page='https://gofile.io/d/'+CID; out=[]
- try: html=text(page)
- except Exception: html=''
- urls=[urljoin(page,s) for s in re.findall(r'<script[^>]+src=.([^ >]+).',html)]
- urls+=['https://gofile.io/dist/js/global.js','https://gofile.io/dist/js/alljs.js']
- for u in dict.fromkeys(urls):
-  try: js=text(u)
-  except Exception: continue
-  for m in re.findall(r'(?:wt|websiteToken)[^A-Za-z0-9_-]{1,5}([A-Za-z0-9_-]{6,64})',js):
-   if m not in out: out.append(m)
- return out
+def wts(tok):
+ out=[]
+ try: obf=text('https://gofile.io/js/wt.obf.js')
+ except Exception: obf=''
+ pre="globalThis.navigator={userAgent:'"+UA+"',language:'en-US'};globalThis.window=globalThis;globalThis.document={};"
+ run=pre+obf+';(async()=>{console.log(await generateWT(process.argv[1]))})()'
+ try: out.append(subprocess.check_output(['node','-e',run,tok],text=True,timeout=30).strip())
+ except Exception: pass
+ win=int(time.time())//14400
+ for salt in re.findall(r'[0-9a-f]{8,32}',obf):
+  out.append(hashlib.sha256((UA+'::en-US::'+tok+'::'+str(win)+'::'+salt).encode()).hexdigest())
+ return [x for x in dict.fromkeys(out) if x]
 def find(d):
  if not isinstance(d,dict): return None
  if d.get('link'): return d['link']
@@ -54,18 +54,18 @@ def find(d):
  return None
 def link(tok):
  errs=[]
- for wt in dict.fromkeys(wts()+['4fd6sg89d7s6',None]):
-  u='https://api.gofile.io/contents/'+CID+(('?wt='+wt) if wt else '')
-  h={'Authorization':'Bearer '+tok,'Origin':'https://gofile.io','Referer':'https://gofile.io/d/'+CID}
+ for wt in dict.fromkeys(wts(tok)+[None]):
+  u='https://api.gofile.io/contents/'+CID
+  h={'Authorization':'Bearer '+tok,'X-Account-Token':tok,'X-Website-Token':wt or '','Origin':'https://gofile.io','Referer':'https://gofile.io/d/'+CID}
   try:
    with req(u,h,timeout=30) as r: p=json.loads(r.read().decode())
   except urllib.error.HTTPError as e:
-   errs.append('wt='+str(wt)+' HTTP '+str(e.code)+' '+e.read(250).decode('utf-8','ignore')); continue
+   errs.append('wt='+str(wt)[:12]+' HTTP '+str(e.code)+' '+e.read(250).decode('utf-8','ignore')); continue
   except Exception as e:
-   errs.append('wt='+str(wt)+' '+str(e)); continue
+   errs.append('wt='+str(wt)[:12]+' '+str(e)); continue
   y=find(p.get('data') or {})
   if y: return y
-  errs.append('wt='+str(wt)+' '+str(p)[:250])
+  errs.append('wt='+str(wt)[:12]+' '+str(p)[:250])
  raise RuntimeError(' ; '.join(errs)[:900])
 def partial(url,tok):
  h={'Cookie':'accountToken='+tok,'Referer':'https://gofile.io/d/'+CID,'Range':'bytes=0-'+str(WANT-1)}
