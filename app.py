@@ -21,7 +21,7 @@ def snap():
  with L: d=dict(S)
  d['uptime_seconds']=int(time.time()-T0); return d
 def req(url,headers=None,data=None,timeout=60):
- h={'User-Agent':UA,'Accept':'*/*'}
+ h={'User-Agent':UA,'Accept':'*/*','Accept-Language':'en-US'}
  if headers: h.update(headers)
  return urllib.request.urlopen(urllib.request.Request(url,headers=h,data=data),timeout=timeout)
 def text(url):
@@ -35,7 +35,7 @@ def wts(tok):
  out=[]
  try: obf=text('https://gofile.io/js/wt.obf.js')
  except Exception: obf=''
- pre="globalThis.navigator={userAgent:'"+UA+"',language:'en-US'};globalThis.window=globalThis;globalThis.document={};globalThis.localStorage={getItem:k=>k=='accountToken'?'"+tok+"':null,setItem:()=>{},removeItem:()=>{}};"
+ pre="Object.defineProperty(globalThis,'navigator',{value:{userAgent:'"+UA+"',language:'en-US',languages:['en-US']}});globalThis.window=globalThis;globalThis.document={};Object.defineProperty(globalThis,'localStorage',{value:{getItem:k=>k=='accountToken'?'"+tok+"':null,setItem:()=>{},removeItem:()=>{}}});"
  run=pre+obf+';(async()=>{console.log(await generateWT())})()'
  try: out.append(subprocess.check_output(['node','-e',run,tok],text=True,timeout=15).strip())
  except Exception: pass
@@ -56,7 +56,7 @@ def link(tok):
  errs=[]
  for wt in dict.fromkeys(wts(tok)+[None]):
   u='https://api.gofile.io/contents/'+CID
-  h={'Authorization':'Bearer '+tok,'X-Account-Token':tok,'X-Website-Token':wt or '','Origin':'https://gofile.io','Referer':'https://gofile.io/d/'+CID}
+  h={'Authorization':'Bearer '+tok,'X-Account-Token':tok,'X-Website-Token':wt or '','Cookie':'accountToken='+tok,'Origin':'https://gofile.io','Referer':'https://gofile.io/d/'+CID}
   try:
    with req(u,h,timeout=15) as r: p=json.loads(r.read().decode())
   except urllib.error.HTTPError as e:
