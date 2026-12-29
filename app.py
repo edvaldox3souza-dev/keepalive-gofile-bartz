@@ -6,7 +6,7 @@ PORT=int(os.environ.get('PORT','10000'))
 CID=os.environ.get('GOFILE_CONTENT_ID','RxSFAJll')
 PING=int(os.environ.get('SELF_PING_INTERVAL_SECONDS','600'))
 GAP=int(os.environ.get('GOFILE_INTERVAL_DAYS','9'))*86400
-RETRY=int(os.environ.get('GOFILE_RETRY_SECONDS','3600'))
+RETRY=int(os.environ.get('GOFILE_RETRY_SECONDS','600'))
 WANT=int(os.environ.get('DOWNLOAD_MIB','10'))*1024*1024
 BASE=(os.environ.get('PUBLIC_URL') or os.environ.get('RENDER_EXTERNAL_URL') or '').rstrip('/')
 UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36'
@@ -35,12 +35,12 @@ def wts(tok):
  out=[]
  try: obf=text('https://gofile.io/js/wt.obf.js')
  except Exception: obf=''
- pre="globalThis.navigator={userAgent:'"+UA+"',language:'en-US'};globalThis.window=globalThis;globalThis.document={};"
- run=pre+obf+';(async()=>{console.log(await generateWT(process.argv[1]))})()'
+ pre="globalThis.navigator={userAgent:'"+UA+"',language:'en-US'};globalThis.window=globalThis;globalThis.document={};globalThis.localStorage={getItem:k=>k=='accountToken'?'"+tok+"':null,setItem:()=>{},removeItem:()=>{}};"
+ run=pre+obf+';(async()=>{console.log(await generateWT())})()'
  try: out.append(subprocess.check_output(['node','-e',run,tok],text=True,timeout=30).strip())
  except Exception: pass
  win=int(time.time())//14400
- for salt in re.findall(r'[0-9a-f]{8,32}',obf):
+ for salt in []:
   out.append(hashlib.sha256((UA+'::en-US::'+tok+'::'+str(win)+'::'+salt).encode()).hexdigest())
  return [x for x in dict.fromkeys(out) if x]
 def find(d):
