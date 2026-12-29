@@ -35,7 +35,7 @@ def wts():
  page='https://gofile.io/d/'+CID; out=[]
  try: html=text(page)
  except Exception: html=''
- urls=[urljoin(page,s) for s in re.findall(r'<script[^>]+src=.([^"']+).',html)]
+ urls=[urljoin(page,s) for s in re.findall(r'<script[^>]+src=.([^"']+).',html))]
  urls+=['https://gofile.io/dist/js/global.js','https://gofile.io/dist/js/alljs.js']
  for u in dict.fromkeys(urls):
   try: js=text(u)
