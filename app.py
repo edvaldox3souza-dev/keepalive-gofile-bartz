@@ -25,9 +25,9 @@ def req(url,headers=None,data=None,timeout=60):
  if headers: h.update(headers)
  return urllib.request.urlopen(urllib.request.Request(url,headers=h,data=data),timeout=timeout)
 def text(url):
- with req(url,timeout=30) as r: return r.read(4000000).decode('utf-8','ignore')
+ with req(url,timeout=15) as r: return r.read(4000000).decode('utf-8','ignore')
 def token():
- with req('https://api.gofile.io/accounts',{'Content-Type':'application/json'},b'{}',30) as r: p=json.loads(r.read().decode())
+ with req('https://api.gofile.io/accounts',{'Content-Type':'application/json'},b'{}',15) as r: p=json.loads(r.read().decode())
  t=(p.get('data') or {}).get('token')
  if not t: raise RuntimeError('guest sem token: '+str(p)[:300])
  return t
@@ -37,7 +37,7 @@ def wts(tok):
  except Exception: obf=''
  pre="globalThis.navigator={userAgent:'"+UA+"',language:'en-US'};globalThis.window=globalThis;globalThis.document={};globalThis.localStorage={getItem:k=>k=='accountToken'?'"+tok+"':null,setItem:()=>{},removeItem:()=>{}};"
  run=pre+obf+';(async()=>{console.log(await generateWT())})()'
- try: out.append(subprocess.check_output(['node','-e',run,tok],text=True,timeout=30).strip())
+ try: out.append(subprocess.check_output(['node','-e',run,tok],text=True,timeout=15).strip())
  except Exception: pass
  win=int(time.time())//14400
  for salt in []:
@@ -58,7 +58,7 @@ def link(tok):
   u='https://api.gofile.io/contents/'+CID
   h={'Authorization':'Bearer '+tok,'X-Account-Token':tok,'X-Website-Token':wt or '','Origin':'https://gofile.io','Referer':'https://gofile.io/d/'+CID}
   try:
-   with req(u,h,timeout=30) as r: p=json.loads(r.read().decode())
+   with req(u,h,timeout=15) as r: p=json.loads(r.read().decode())
   except urllib.error.HTTPError as e:
    errs.append('wt='+str(wt)[:12]+' HTTP '+str(e.code)+' '+e.read(250).decode('utf-8','ignore')); continue
   except Exception as e:
@@ -70,7 +70,7 @@ def link(tok):
 def partial(url,tok):
  h={'Cookie':'accountToken='+tok,'Referer':'https://gofile.io/d/'+CID,'Range':'bytes=0-'+str(WANT-1)}
  total=0
- with req(url,h,timeout=120) as r:
+ with req(url,h,timeout=60) as r:
   if r.status not in (200,206): raise RuntimeError('download HTTP '+str(r.status))
   while total<WANT:
    chunk=r.read(min(262144,WANT-total))
@@ -79,8 +79,8 @@ def partial(url,tok):
  if total<=0: raise RuntimeError('download 0 bytes')
  return total
 def gofile_once():
- with L: S['gofile_attempts']+=1; S['last_attempt']=now()
- tok=token(); total=partial(link(tok),tok)
+ with L: S['gofile_attempts']+=1; S['last_attempt']=now(); S['last_error']=None; S['stage']='start'
+ S['stage']='token'; tok=token(); S['stage']='link'; y=link(tok); S['stage']='download'; total=partial(y,tok); S['stage']='done'
  with L: S['gofile_successes']+=1; S['last_success']=now(); S['last_download_bytes']=total; S['last_error']=None
  print('[gofile] sucesso bytes='+str(total),flush=True)
 def gofile_loop():
