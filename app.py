@@ -27,7 +27,7 @@ def req(url,headers=None,data=None,timeout=60):
 def text(url):
  with req(url,timeout=15) as r: return r.read(4000000).decode('utf-8','ignore')
 def token():
- with req('https://api.gofile.io/accounts',{'Content-Type':'application/json'},b'{}',15) as r: p=json.loads(r.read().decode())
+ p={'data':{'token':os.environ.get('GOFILE_TOKEN')}} if os.environ.get('GOFILE_TOKEN') else json.loads(req('https://api.gofile.io/accounts',{'Content-Type':'application/json','X-BL':'en-US'},b'{}',15).read().decode())
  t=(p.get('data') or {}).get('token')
  if not t: raise RuntimeError('guest sem token: '+str(p)[:300])
  return t
@@ -36,7 +36,7 @@ def wts(tok):
  try: obf=text('https://gofile.io/js/wt.obf.js')
  except Exception: obf=''
  pre="Object.defineProperty(globalThis,'navigator',{value:{userAgent:'"+UA+"',language:'en-US',languages:['en-US']}});globalThis.window=globalThis;globalThis.document={};Object.defineProperty(globalThis,'localStorage',{value:{getItem:k=>k=='accountToken'?'"+tok+"':null,setItem:()=>{},removeItem:()=>{}}});"
- run=pre+obf+';(async()=>{console.log(await generateWT())})()'
+ run=pre+obf+';(async()=>{console.log(await generateWT(process.argv[1]))})()'
  try: out.append(subprocess.check_output(['node','-e',run,tok],text=True,timeout=15).strip())
  except Exception: pass
  win=int(time.time())//14400
@@ -56,7 +56,7 @@ def link(tok):
  errs=[]
  for wt in dict.fromkeys(wts(tok)+[None]):
   u='https://api.gofile.io/contents/'+CID
-  h={'Authorization':'Bearer '+tok,'X-Account-Token':tok,'X-Website-Token':wt or '','Cookie':'accountToken='+tok,'Origin':'https://gofile.io','Referer':'https://gofile.io/d/'+CID}
+  h={'Authorization':'Bearer '+tok,'X-Account-Token':tok,'X-Website-Token':wt or '','X-BL':'en-US','Cookie':'accountToken='+tok,'Origin':'https://gofile.io','Referer':'https://gofile.io/d/'+CID}
   try:
    with req(u,h,timeout=15) as r: p=json.loads(r.read().decode())
   except urllib.error.HTTPError as e:
