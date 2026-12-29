@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: keepalive-gofile-bartz
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GOFILE_CONTENT_ID
+        value: RxSFAJll
+      - key: SELF_PING_INTERVAL_SECONDS
+        value: "600"
+      - key: GOFILE_INTERVAL_DAYS
+        value: "9"
+      - key: DOWNLOAD_MIB
+        value: "10"
